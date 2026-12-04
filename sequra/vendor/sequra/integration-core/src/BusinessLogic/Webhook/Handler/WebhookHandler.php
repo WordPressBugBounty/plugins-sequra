@@ -75,12 +75,56 @@ class WebhookHandler
     {
         $this->validateOrder($webhook);
 
+        $isConfirmedState = \in_array(
+            $webhook->getSqState(),
+            [OrderStates::STATE_APPROVED, OrderStates::STATE_NEEDS_REVIEW],
+            true
+        );
+        $merchantReferenceBeforeUpdate = $isConfirmedState
+            ? $this->getStoredMerchantReference($webhook->getOrderRef())
+            : null;
         $task = new OrderUpdateTask($webhook);
         $task->execute();
 
-        if (\in_array($webhook->getSqState(), [OrderStates::STATE_APPROVED, OrderStates::STATE_NEEDS_REVIEW], true)) {
+        if (!$isConfirmedState) {
+            return;
+        }
+
+        $merchantReferenceAfterUpdate = $this->getStoredMerchantReference($webhook->getOrderRef());
+        if ($this->hasMerchantReferenceChanged($merchantReferenceBeforeUpdate, $merchantReferenceAfterUpdate)) {
             $this->acknowledgeOrder($webhook->getOrderRef(), $webhook->getSqState());
         }
+    }
+
+    /**
+     * @param string[]|null $before
+     * @param string[]|null $after
+     *
+     * @return bool
+     */
+    private function hasMerchantReferenceChanged(?array $before, ?array $after): bool
+    {
+        return $before !== null && $after !== null && $before !== $after;
+    }
+
+    /**
+     * @param string $orderRef
+     *
+     * @return string[]|null
+     *
+     * @throws QueryFilterInvalidParamException
+     * @throws RepositoryNotRegisteredException
+     */
+    private function getStoredMerchantReference(string $orderRef): ?array
+    {
+        $order = $this->getSeQuraOrderByOrderReference($orderRef);
+        if ($order === null) {
+            return null;
+        }
+
+        $merchantReference = $order->getMerchantReference();
+
+        return [(string) $merchantReference->getOrderRef1(), (string) $merchantReference->getOrderRef2()];
     }
 
     /**

@@ -2,17 +2,17 @@
     "packages": [
         {
             "name": "sequra/integration-core",
-            "version": "5.8.1",
-            "version_normalized": "5.8.1.0",
+            "version": "v5.8.3",
+            "version_normalized": "5.8.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sequra/integration-core.git",
-                "reference": "8fe0d10c98f83a040c5a389f79ce4edc6a2f4a4a"
+                "reference": "7342b1f55752f2d72179d31d3757cd1724a5ebb5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sequra/integration-core/zipball/8fe0d10c98f83a040c5a389f79ce4edc6a2f4a4a",
-                "reference": "8fe0d10c98f83a040c5a389f79ce4edc6a2f4a4a",
+                "url": "https://api.github.com/repos/sequra/integration-core/zipball/7342b1f55752f2d72179d31d3757cd1724a5ebb5",
+                "reference": "7342b1f55752f2d72179d31d3757cd1724a5ebb5",
                 "shasum": ""
             },
             "require": {
@@ -27,7 +27,7 @@
                 "phpunit/phpunit": "8.5.14",
                 "slevomat/coding-standard": "^7.0"
             },
-            "time": "2026-10-15T23:12:54+00:00",
+            "time": "2026-12-02T10:36:01+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -43,7 +43,7 @@
             "description": "Core SeQura integration library",
             "support": {
                 "issues": "https://github.com/sequra/integration-core/issues",
-                "source": "https://github.com/sequra/integration-core/tree/5.8.1"
+                "source": "https://github.com/sequra/integration-core/tree/v5.8.3"
             },
             "install-path": "../sequra/integration-core"
         }

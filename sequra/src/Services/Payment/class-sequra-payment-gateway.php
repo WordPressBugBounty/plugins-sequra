@@ -14,7 +14,9 @@ if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
 
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderNotFoundException;
 use SeQura\Core\BusinessLogic\Domain\Order\OrderStates;
+use SeQura\Core\BusinessLogic\Domain\Order\RepositoryContracts\SeQuraOrderRepositoryInterface;
 use SeQura\Core\BusinessLogic\WebhookAPI\Controller\WebhookController;
+use SeQura\Core\BusinessLogic\WebhookAPI\Response\WebhookErrorResponse;
 use SeQura\Core\BusinessLogic\WebhookAPI\WebhookAPI;
 use SeQura\Core\Infrastructure\Logger\LogContextData;
 use SeQura\Core\Infrastructure\ServiceRegister;
@@ -449,31 +451,115 @@ class Sequra_Payment_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Validate payload and exit if it is invalid, giving a proper response
+	 * Validate the webhook payload.
+	 *
+	 * @return array{code: int, message: string}|null Error response, or null when the payload is valid.
 	 */
-	private function die_on_invalid_payload( array $payload ): void {
-		// Check if 'sq_state' is one of the expected values.
+	private function validate_payload( array $payload ): ?array {
 		if ( ! in_array( $payload['sq_state'], OrderStates::toArray(), true ) ) {
-			$this->logger->log_error( 'Invalid sq_state', __FUNCTION__, __CLASS__, array( new LogContextData( 'payload', $payload ) ) );
-			\status_header( 400 );
-			die( 'Invalid state' );
+			$this->logger->log_error( 'Invalid sq_state', __FUNCTION__, __CLASS__, array( new LogContextData( 'payload', $this->loggable_payload( $payload ) ) ) );
+			return $this->webhook_response( 400, 'Invalid state' );
 		}
 
 		$order = empty( $payload['order'] ) ? null : wc_get_order( $payload['order'] );
 		if ( ! $order instanceof WC_Order ) {
-			$this->logger->log_error( 'No order found', __FUNCTION__, __CLASS__, array( new LogContextData( 'payload', $payload ) ) );
-			\status_header( 404 );
-			die( 'No order found id:' . \esc_html( (string) $payload['order'] ) );
+			$this->logger->log_error( 'No order found', __FUNCTION__, __CLASS__, array( new LogContextData( 'payload', $this->loggable_payload( $payload ) ) ) );
+			return $this->webhook_response( 404, 'No order found id:' . (string) $payload['order'] );
 		}
+		return null;
+	}
+
+	/**
+	 * Find the shop order linked to the seQura order named in the payload.
+	 */
+	private function resolve_webhook_order( array $payload ): ?WC_Order {
+		$order_ref = (string) $payload['order_ref'];
+		if ( '' === $order_ref ) {
+			return null;
+		}
+
+		/**
+		 * SeQura order repository.
+		 *
+		 * @var SeQuraOrderRepositoryInterface $sq_order_repository
+		 */
+		$sq_order_repository = ServiceRegister::getService( SeQuraOrderRepositoryInterface::class );
+		$sq_order            = $sq_order_repository->getByOrderReference( $order_ref );
+		if ( null === $sq_order ) {
+			return null;
+		}
+
+		$notification_parameters = $sq_order->getMerchant()->getNotificationParameters();
+		$stored_order_id         = isset( $notification_parameters['order'] ) ? (int) $notification_parameters['order'] : 0;
+		if ( 0 === $stored_order_id || (int) $payload['order'] !== $stored_order_id ) {
+			return null;
+		}
+
+		$order = \wc_get_order( $stored_order_id );
+		return $order instanceof WC_Order ? $order : null;
+	}
+
+	/**
+	 * Remove the signature from a webhook payload before logging it.
+	 */
+	private function loggable_payload( array $payload ): array {
+		unset( $payload['signature'] );
+		return $payload;
+	}
+
+	/**
+	 * Get the HTTP code to answer a webhook that failed validation.
+	 *
+	 * @param array<string, mixed> $error Core error response.
+	 * @return int
+	 */
+	private function validation_error_code( array $error ): int {
+		$code = isset( $error['errorCode'] ) && is_numeric( $error['errorCode'] ) ? (int) $error['errorCode'] : 0;
+		return $code >= 400 && $code < 500 ? $code : 400;
+	}
+
+	/**
+	 * Build a webhook response.
+	 *
+	 * @return array{code: int, message: string}
+	 */
+	private function webhook_response( int $code, string $message ): array {
+		return array(
+			'code'    => $code,
+			'message' => $message,
+		);
 	}
 
 	/**
 	 * Handle IPN and Event webhooks requests
 	 */
 	private function handle_webhook( string $webhook_identifier ) {
+		$response = $this->process_webhook_request( $webhook_identifier );
+		if ( 200 === $response['code'] ) {
+			exit();
+		}
+		\status_header( $response['code'] );
+		die( \esc_html( $response['message'] ) );
+	}
+
+	/**
+	 * Process the webhook request found in $_POST.
+	 *
+	 * @return array{code: int, message: string}
+	 */
+	public function process_webhook_request( string $webhook_identifier ): array {
 		$payload = $this->prepare_payload();
-		$this->die_on_invalid_payload( $payload );
+		$error   = $this->validate_payload( $payload );
+		if ( null !== $error ) {
+			return $error;
+		}
 		try {
+			$order = $this->resolve_webhook_order( $payload );
+			if ( null === $order ) {
+				$this->logger->log_error( 'Webhook order not resolved', __FUNCTION__, __CLASS__, array( new LogContextData( 'payload', $this->loggable_payload( $payload ) ) ) );
+				return $this->webhook_response( 404, 'Order not found' );
+			}
+
 			/**
 			 * Webhook handler
 			 * 
@@ -490,7 +576,7 @@ class Sequra_Payment_Gateway extends WC_Payment_Gateway {
 					__CLASS__,
 					array( 
 						new LogContextData( 'webhook', $webhook_identifier ),
-						new LogContextData( 'payload', $payload ),
+						new LogContextData( 'payload', $this->loggable_payload( $payload ) ),
 						new LogContextData( 'response', $error ),
 					) 
 				);
@@ -502,14 +588,17 @@ class Sequra_Payment_Gateway extends WC_Payment_Gateway {
 				 */
 				$msg = isset( $error['errorMessage'] ) ? $error['errorMessage'] : 'Request failed';
 				
-				$order = \wc_get_order( $payload['order'] );
-				if ( $order instanceof WC_Order ) {
-					$order->set_status( 'pending', $msg );
-					$order->save();
+				if ( $response instanceof WebhookErrorResponse && $response->isValidationError() ) {
+					return $this->webhook_response( $this->validation_error_code( $error ), $msg );
+				}
+
+				$current_order = \wc_get_order( $order->get_id() );
+				if ( $current_order instanceof WC_Order ) {
+					$current_order->set_status( 'pending', $msg );
+					$current_order->save();
 				}
 				
-				\status_header( 410 ); // Set 410 status to trigger a refund for the order.
-				die( \esc_html( $msg ) );
+				return $this->webhook_response( 410, $msg );
 			}
 
 			/**
@@ -517,16 +606,14 @@ class Sequra_Payment_Gateway extends WC_Payment_Gateway {
 			* 
 			* @since 2.0.0
 			*/
-			\do_action( $webhook_identifier . '_process_webhook', \wc_get_order( $payload['order'] ), $this );
-			exit();
+			\do_action( $webhook_identifier . '_process_webhook', \wc_get_order( $order->get_id() ), $this );
+			return $this->webhook_response( 200, '' );
 		} catch ( OrderNotFoundException $e ) {
 			$this->logger->log_throwable( $e, __FUNCTION__, __CLASS__ );
-			\status_header( 404 );
-			die( 'Order no found' );
+			return $this->webhook_response( 404, 'Order no found' );
 		} catch ( Throwable $e ) {
 			$this->logger->log_throwable( $e, __FUNCTION__, __CLASS__ );
-			\status_header( 500 );
-			die( 'Internal error' );
+			return $this->webhook_response( 500, 'Internal error' );
 		}
 	}
 

@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitbed2516e5ac7e58dd271acd239b3dba0
+class ComposerStaticInita30207fc929a2de0469e90066e450fd7
 {
     public static $prefixLengthsPsr4 = array (
         'S' =>
@@ -505,6 +505,7 @@ class ComposerStaticInitbed2516e5ac7e58dd271acd239b3dba0
         'SeQura\\Core\\BusinessLogic\\WebhookAPI\\Exceptions\\InvalidWebhookException' => __DIR__ . '/..' . '/sequra/integration-core/src/BusinessLogic/WebhookAPI/Exceptions/InvalidWebhookException.php',
         'SeQura\\Core\\BusinessLogic\\WebhookAPI\\Response\\WebhookErrorResponse' => __DIR__ . '/..' . '/sequra/integration-core/src/BusinessLogic/WebhookAPI/Response/WebhookErrorResponse.php',
         'SeQura\\Core\\BusinessLogic\\WebhookAPI\\Response\\WebhookSuccessResponse' => __DIR__ . '/..' . '/sequra/integration-core/src/BusinessLogic/WebhookAPI/Response/WebhookSuccessResponse.php',
+        'SeQura\\Core\\BusinessLogic\\WebhookAPI\\Response\\WebhookValidationErrorResponse' => __DIR__ . '/..' . '/sequra/integration-core/src/BusinessLogic/WebhookAPI/Response/WebhookValidationErrorResponse.php',
         'SeQura\\Core\\BusinessLogic\\WebhookAPI\\WebhookAPI' => __DIR__ . '/..' . '/sequra/integration-core/src/BusinessLogic/WebhookAPI/WebhookAPI.php',
         'SeQura\\Core\\BusinessLogic\\Webhook\\Exceptions\\InvalidCartException' => __DIR__ . '/..' . '/sequra/integration-core/src/BusinessLogic/Webhook/Exceptions/InvalidCartException.php',
         'SeQura\\Core\\BusinessLogic\\Webhook\\Exceptions\\InvalidSignatureException' => __DIR__ . '/..' . '/sequra/integration-core/src/BusinessLogic/Webhook/Exceptions/InvalidSignatureException.php',
@@ -632,6 +633,8 @@ class ComposerStaticInitbed2516e5ac7e58dd271acd239b3dba0
         'SeQura\\Core\\Infrastructure\\Utility\\TimeProvider' => __DIR__ . '/..' . '/sequra/integration-core/src/Infrastructure/Utility/TimeProvider.php',
         'SeQura\\WC\\Bootstrap' => __DIR__ . '/../..' . '/src/class-bootstrap.php',
         'SeQura\\WC\\Controllers\\Controller' => __DIR__ . '/../..' . '/src/Controllers/class-controller.php',
+        'SeQura\\WC\\Controllers\\Hooks\\Affiliate\\Affiliate_Controller' => __DIR__ . '/../..' . '/src/Controllers/Hooks/Affiliate/class-affiliate-controller.php',
+        'SeQura\\WC\\Controllers\\Hooks\\Affiliate\\Interface_Affiliate_Controller' => __DIR__ . '/../..' . '/src/Controllers/Hooks/Affiliate/interface-affiliate-controller.php',
         'SeQura\\WC\\Controllers\\Hooks\\Asset\\Assets_Controller' => __DIR__ . '/../..' . '/src/Controllers/Hooks/Asset/class-assets-controller.php',
         'SeQura\\WC\\Controllers\\Hooks\\Asset\\Interface_Assets_Controller' => __DIR__ . '/../..' . '/src/Controllers/Hooks/Asset/interface-assets-controller.php',
         'SeQura\\WC\\Controllers\\Hooks\\I18n\\I18n_Controller' => __DIR__ . '/../..' . '/src/Controllers/Hooks/I18n/class-i18n-controller.php',
@@ -695,9 +698,16 @@ class ComposerStaticInitbed2516e5ac7e58dd271acd239b3dba0
         'SeQura\\WC\\Repositories\\Migrations\\Migration_Install_400' => __DIR__ . '/../..' . '/src/Repositories/Migrations/class-migration-install-400.php',
         'SeQura\\WC\\Repositories\\Migrations\\Migration_Install_420' => __DIR__ . '/../..' . '/src/Repositories/Migrations/class-migration-install-420.php',
         'SeQura\\WC\\Repositories\\Migrations\\Migration_Install_430' => __DIR__ . '/../..' . '/src/Repositories/Migrations/class-migration-install-430.php',
+        'SeQura\\WC\\Repositories\\Migrations\\Migration_Install_440' => __DIR__ . '/../..' . '/src/Repositories/Migrations/class-migration-install-440.php',
         'SeQura\\WC\\Repositories\\Queue_Item_Repository' => __DIR__ . '/../..' . '/src/Repositories/class-queue-item-repository.php',
         'SeQura\\WC\\Repositories\\Repository' => __DIR__ . '/../..' . '/src/Repositories/class-repository.php',
         'SeQura\\WC\\Repositories\\SeQura_Order_Repository' => __DIR__ . '/../..' . '/src/Repositories/class-sequra-order-repository.php',
+        'SeQura\\WC\\Services\\Affiliate\\Affiliate_Service' => __DIR__ . '/../..' . '/src/Services/Affiliate/class-affiliate-service.php',
+        'SeQura\\WC\\Services\\Affiliate\\Core_Affiliate_Postback_Client' => __DIR__ . '/../..' . '/src/Services/Affiliate/class-core-affiliate-postback-client.php',
+        'SeQura\\WC\\Services\\Affiliate\\Interface_Affiliate_Config_Provider' => __DIR__ . '/../..' . '/src/Services/Affiliate/interface-affiliate-config-provider.php',
+        'SeQura\\WC\\Services\\Affiliate\\Interface_Affiliate_Postback_Client' => __DIR__ . '/../..' . '/src/Services/Affiliate/interface-affiliate-postback-client.php',
+        'SeQura\\WC\\Services\\Affiliate\\Interface_Affiliate_Service' => __DIR__ . '/../..' . '/src/Services/Affiliate/interface-affiliate-service.php',
+        'SeQura\\WC\\Services\\Affiliate\\Pushed_Affiliate_Config_Provider' => __DIR__ . '/../..' . '/src/Services/Affiliate/class-pushed-affiliate-config-provider.php',
         'SeQura\\WC\\Services\\Cart\\Cart_Service' => __DIR__ . '/../..' . '/src/Services/Cart/class-cart-service.php',
         'SeQura\\WC\\Services\\Cart\\Interface_Cart_Service' => __DIR__ . '/../..' . '/src/Services/Cart/interface-cart-service.php',
         'SeQura\\WC\\Services\\Constants\\Constants' => __DIR__ . '/../..' . '/src/Services/Constants/class-constants.php',
@@ -748,9 +758,9 @@ class ComposerStaticInitbed2516e5ac7e58dd271acd239b3dba0
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitbed2516e5ac7e58dd271acd239b3dba0::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitbed2516e5ac7e58dd271acd239b3dba0::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitbed2516e5ac7e58dd271acd239b3dba0::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInita30207fc929a2de0469e90066e450fd7::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInita30207fc929a2de0469e90066e450fd7::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInita30207fc929a2de0469e90066e450fd7::$classMap;
 
         }, null, ClassLoader::class);
     }

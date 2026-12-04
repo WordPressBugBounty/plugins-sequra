@@ -2,8 +2,8 @@
 Contributors: sequradev
 Tags: woocommerce, payment gateway, BNPL, installments, buy now pay later
 Requires at least: 5.9
-Tested up to: 7.1.3
-Stable tag: 4.3.5
+Tested up to: 7.2
+Stable tag: 4.5.0
 Requires PHP: 7.3
 License: GPL-3.0+
 License URI: https://www.gnu.org/licenses/gpl-3.0.txt
@@ -100,6 +100,18 @@ Automatic updates should work like a charm; as always though, ensure you backup 
 
 Contributors:
 == Changelog ==
+= 4.5.0	=
+* Added: Orders tell seQura whether they are delivered to the shopper's address. Local pickup methods are reported as not home delivery, and the new sequra_is_home_delivery filter lets merchants change the value for any shipping method.
+* Fixed: Payment notifications that fail validation no longer change the status of any order.
+* Fixed: The block checkout shows the payment methods sooner. seQura's availability check no longer waits before asking the store, shares a request already in progress, and is not repeated when the cart changes in ways that do not affect seQura's answer.
+* Fixed: The checkout block now refreshes the seQura components once the seQura script has loaded.
+* Changed: Update integration-core library to version v5.8.3.
+* Changed: Tested up to WordPress 7.2 and WooCommerce 11.3.1.
+= 4.4.0	=
+* Added: Affiliate marketing tracking that reports conversions and cancellations for orders placed from an affiliate link. seQura configures it automatically and it is disabled by default.
+* Added: Stores that are already connected receive their affiliate marketing configuration from seQura during the update, without reconnecting.
+* Added: The sequra_affiliate_transaction_param filter, allowing customization of the query parameter that carries the affiliate transaction ID (transaction_id by default).
+
 = 4.3.5	=
 * Changed: Update integration-core library to version v5.8.1.
 * Changed: Tested up to WordPress 7.1.3 and WooCommerce 11.2.1.

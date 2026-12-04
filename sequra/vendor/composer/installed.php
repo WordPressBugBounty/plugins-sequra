@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'sequra/integration-core' => array(
-            'pretty_version' => '5.8.1',
-            'version' => '5.8.1.0',
-            'reference' => '8fe0d10c98f83a040c5a389f79ce4edc6a2f4a4a',
+            'pretty_version' => 'v5.8.3',
+            'version' => '5.8.3.0',
+            'reference' => '7342b1f55752f2d72179d31d3757cd1724a5ebb5',
             'type' => 'library',
             'install_path' => __DIR__ . '/../sequra/integration-core',
             'aliases' => array(),
