@@ -433,7 +433,9 @@ class Create_Order_Request_Builder implements Interface_Create_Order_Request_Bui
 		}
 		
 
-		if ( ! $this->shopper_service->is_ip_allowed() ) {
+		$order = $this->current_order_provider->get();
+		$ip    = $order ? $order->get_customer_ip_address( 'edit' ) : $this->shopper_service->get_ip();
+		if ( ! $this->shopper_service->is_ip_allowed( $ip ) ) {
 			$this->logger->log_debug( 'Payment gateway is not available for this IP', __FUNCTION__, __CLASS__ );
 			return false;
 		}
@@ -442,7 +444,7 @@ class Create_Order_Request_Builder implements Interface_Create_Order_Request_Bui
 			return true;
 		}
 
-		foreach ( $this->cart_service->get_products( $this->current_order_provider->get() ) as $product ) {
+		foreach ( $this->cart_service->get_products( $order ) as $product ) {
 			if ( $this->product_service->is_banned( $product ) ) {
 				$this->logger->log_debug( 'SeQura is not available: product is banned or is in a banned category', __FUNCTION__, __CLASS__, array( new LogContextData( 'product_id', $product->get_id() ) ) );
 				return false;

@@ -9,14 +9,18 @@
 namespace SeQura\WC\Services\Cart;
 
 use DateTime;
+use SeQura\Core\BusinessLogic\Domain\CountryConfiguration\Services\CountryConfigurationService;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Item\DiscountItem;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Item\HandlingItem;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Item\OtherPaymentItem;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Item\ProductItem;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Item\RegistrationItem;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Item\ServiceItem;
+use SeQura\Core\BusinessLogic\Domain\Order\Models\SeQuraOrder;
+use SeQura\Core\BusinessLogic\Domain\Order\RepositoryContracts\SeQuraOrderRepositoryInterface;
 use SeQura\Core\Infrastructure\Logger\LogContextData;
 use SeQura\WC\Dto\Cart_Info;
+use SeQura\WC\Services\I18n\Interface_I18n;
 use SeQura\WC\Services\Log\Interface_Logger_Service;
 use SeQura\WC\Services\Pricing\Interface_Pricing_Service;
 use SeQura\WC\Services\Product\Interface_Product_Service;
@@ -28,6 +32,7 @@ use WC_Order_Item_Fee;
 use WC_Order_Item_Product;
 use WC_Order_Refund;
 use WC_Product;
+use Throwable;
 
 /**
  * Handle use cases related to cart
@@ -35,6 +40,8 @@ use WC_Product;
 class Cart_Service implements Interface_Cart_Service {
 
 	private const SESSION_CART_INFO = 'sequra_cart_info';
+
+	private const META_KEY_CART_REF = '_sq_cart_ref';
 
 	/**
 	 * Product service
@@ -63,6 +70,27 @@ class Cart_Service implements Interface_Cart_Service {
 	 * @var Interface_Shopper_Service
 	 */
 	private $shopper_service;
+
+	/**
+	 * Country configuration service
+	 *
+	 * @var CountryConfigurationService
+	 */
+	private $country_configuration_service;
+
+	/**
+	 * SeQura order repository
+	 *
+	 * @var SeQuraOrderRepositoryInterface
+	 */
+	private $sequra_order_repository;
+
+	/**
+	 * I18n service
+	 *
+	 * @var Interface_I18n
+	 */
+	private $i18n;
 	
 	/**
 	 * Constructor
@@ -71,12 +99,18 @@ class Cart_Service implements Interface_Cart_Service {
 		Interface_Product_Service $product_service,
 		Interface_Pricing_Service $pricing_service,
 		Interface_Logger_Service $logger,
-		Interface_Shopper_Service $shopper_service
+		Interface_Shopper_Service $shopper_service,
+		CountryConfigurationService $country_configuration_service,
+		SeQuraOrderRepositoryInterface $sequra_order_repository,
+		Interface_I18n $i18n
 	) {
-		$this->product_service = $product_service;
-		$this->pricing_service = $pricing_service;
-		$this->logger          = $logger;
-		$this->shopper_service = $shopper_service;
+		$this->product_service               = $product_service;
+		$this->pricing_service               = $pricing_service;
+		$this->logger                        = $logger;
+		$this->shopper_service               = $shopper_service;
+		$this->country_configuration_service = $country_configuration_service;
+		$this->sequra_order_repository       = $sequra_order_repository;
+		$this->i18n                          = $i18n;
 	}
 
 	/**
@@ -605,7 +639,7 @@ class Cart_Service implements Interface_Cart_Service {
 	 * Check if conditions are met for showing seQura in checkout
 	 */
 	public function is_available_in_checkout( ?WC_Order $order = null ): bool {
-		$return = ! empty( WC()->cart ) && $this->shopper_service->is_ip_allowed();
+		$return = ! empty( WC()->cart ) && $this->shopper_service->is_ip_allowed( $order ? $order->get_customer_ip_address( 'edit' ) : null );
 		if ( ! $return ) {
 			$this->logger->log_debug( 'seQura is not available for this IP.', __FUNCTION__, __CLASS__ );
 		} else {
@@ -661,6 +695,9 @@ class Cart_Service implements Interface_Cart_Service {
 					}
 				}
 			}
+			if ( $return && ! $this->has_country_configuration( $this->resolve_delivery_country( $country, $order ) ) ) {
+				$return = false;
+			}
 		}
 		/**
 		 * Filter seQura availability at checkout
@@ -668,6 +705,65 @@ class Cart_Service implements Interface_Cart_Service {
 		 * @since 2.0.0
 		 */
 		return \apply_filters( 'woocommerce_cart_sq_is_available_in_checkout', $return );
+	}
+
+	/**
+	 * Check if seQura has a country configuration for the country.
+	 */
+	private function has_country_configuration( string $country ): bool {
+		try {
+			$merchant_id = $this->country_configuration_service->getMerchantIdForCountry( $country );
+		} catch ( Throwable $e ) {
+			$this->logger->log_throwable( $e, __FUNCTION__, __CLASS__ );
+			return false;
+		}
+		if ( null === $merchant_id ) {
+			$this->logger->log_debug( "No country configuration for $country. seQura will not be offered", __FUNCTION__, __CLASS__, array( new LogContextData( 'country', $country ) ) );
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Get the delivery country sent to seQura, falling back to the stored order and the language.
+	 */
+	private function resolve_delivery_country( string $country, ?WC_Order $order ): string {
+		if ( ! empty( $country ) ) {
+			return $country;
+		}
+		$sequra_order = $this->get_sequra_order( $order );
+		if ( $sequra_order ) {
+			$country = $sequra_order->getDeliveryAddress()->getCountryCode();
+			if ( ! empty( $country ) ) {
+				return $country;
+			}
+			$country = $sequra_order->getInvoiceAddress()->getCountryCode();
+			if ( ! empty( $country ) ) {
+				return $country;
+			}
+		}
+		return strtoupper( strval( $this->i18n->get_lang() ) );
+	}
+
+	/**
+	 * Get the SeQuraOrder stored for the cart ref of the order or the session.
+	 */
+	private function get_sequra_order( ?WC_Order $order ): ?SeQuraOrder {
+		if ( $order ) {
+			$cart_ref = strval( $order->get_meta( self::META_KEY_CART_REF, true ) );
+		} else {
+			$cart_info = $this->get_cart_info_from_session( false );
+			$cart_ref  = $cart_info ? strval( $cart_info->ref ) : '';
+		}
+		if ( ! $cart_ref ) {
+			return null;
+		}
+		try {
+			return $this->sequra_order_repository->getByCartId( $cart_ref );
+		} catch ( Throwable $e ) {
+			$this->logger->log_throwable( $e, __FUNCTION__, __CLASS__ );
+		}
+		return null;
 	}
 
 	/**

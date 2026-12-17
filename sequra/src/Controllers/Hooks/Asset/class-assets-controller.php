@@ -12,8 +12,8 @@ use SeQura\WC\Controllers\Controller;
 use SeQura\WC\Services\I18n\Interface_I18n;
 use SeQura\WC\Services\Log\Interface_Logger_Service;
 use SeQura\WC\Services\Payment\Interface_Payment_Method_Service;
-use SeQura\Core\Infrastructure\Utility\RegexProvider;
 use SeQura\WC\Services\Service\Interface_Settings_Service;
+use SeQura\WC\Services\Settings\Interface_Plugin_Version_Service;
 use SeQura\WC\Services\Widgets\Interface_Widgets_Service;
 
 /**
@@ -21,13 +21,12 @@ use SeQura\WC\Services\Widgets\Interface_Widgets_Service;
  */
 class Assets_Controller extends Controller implements Interface_Assets_Controller {
 
-	private const HANDLE_SETTINGS_PAGE     = 'sequra-settings';
-	private const HANDLE_CHECKOUT          = 'sequra-checkout';
-	private const HANDLE_WIDGET            = 'sequra-widget';
-	private const HANDLE_CONFIG_PARAMS     = 'sequra-config-params';
-	private const HANDLE_CORE              = 'sequra-core';
-	private const INTEGRATION_CORE_VERSION = '1.0.0';
-	private const STRATEGY_DEFER           = 'defer';
+	private const HANDLE_SETTINGS_PAGE = 'sequra-settings';
+	private const HANDLE_CHECKOUT      = 'sequra-checkout';
+	private const HANDLE_WIDGET        = 'sequra-widget';
+	private const HANDLE_CONFIG_PARAMS = 'sequra-config-params';
+	private const HANDLE_CORE          = 'sequra-core';
+	private const STRATEGY_DEFER       = 'defer';
 
 	/**
 	 * URL to the assets directory
@@ -79,18 +78,18 @@ class Assets_Controller extends Controller implements Interface_Assets_Controlle
 	private $payment_method_service;
 
 	/**
-	 * Regex service
-	 * 
-	 * @var RegexProvider
-	 */
-	private $regex;
-
-	/**
 	 * Widgets service
 	 * 
 	 * @var Interface_Widgets_Service
 	 */
 	private $widgets_service;
+
+	/**
+	 * Plugin version service
+	 *
+	 * @var Interface_Plugin_Version_Service
+	 */
+	private $plugin_version_service;
 
 	/**
 	 * Constructor
@@ -105,8 +104,8 @@ class Assets_Controller extends Controller implements Interface_Assets_Controlle
 		string $templates_path, 
 		Interface_Settings_Service $settings_service,
 		Interface_Payment_Method_Service $payment_method_service,
-		RegexProvider $regex,
-		Interface_Widgets_Service $widgets_service
+		Interface_Widgets_Service $widgets_service,
+		Interface_Plugin_Version_Service $plugin_version_service
 	) {
 		parent::__construct( $logger, $templates_path );
 		$this->assets_dir_url         = $assets_dir_url;
@@ -116,9 +115,9 @@ class Assets_Controller extends Controller implements Interface_Assets_Controlle
 		$this->logger                 = $logger;
 		$this->settings_service       = $settings_service;
 		$this->payment_method_service = $payment_method_service;
-		$this->regex                  = $regex;
 		$this->wp_version             = $wp_version;
 		$this->widgets_service        = $widgets_service;
+		$this->plugin_version_service = $plugin_version_service;
 	}
 
 	/**
@@ -132,7 +131,7 @@ class Assets_Controller extends Controller implements Interface_Assets_Controlle
 			return;
 		}
 		// Styles.
-		\wp_enqueue_style( self::HANDLE_CORE, "{$this->assets_dir_url}/integration-core-ui/css/sequra-core.css", array(), self::INTEGRATION_CORE_VERSION );
+		\wp_enqueue_style( self::HANDLE_CORE, "{$this->assets_dir_url}/integration-core-ui/css/sequra-core.css", array(), $this->assets_version );
 		
 		// Scripts.
 		\wp_register_script( self::HANDLE_SETTINGS_PAGE, "{$this->assets_dir_url}/js/dist/page/settings.min.js", array(), $this->assets_version, true );
@@ -146,95 +145,29 @@ class Assets_Controller extends Controller implements Interface_Assets_Controlle
 	 * @return mixed[]
 	 */
 	private function get_sequra_fe_l10n(): array {
-		$connection_config      = array(
-			'getConnectionDataUrl'          => \get_rest_url( null, 'sequra/v1/onboarding/data/{storeId}' ),
-			'getDeploymentsUrl'             => \get_rest_url( null, 'sequra/v1/onboarding/deployments/{storeId}' ),
-			'getNotConnectedDeploymentsUrl' => \get_rest_url( null, 'sequra/v1/onboarding/deployments/not-connected/{storeId}' ),
-		);
-		$payment_page_config    = array_merge(
-			$connection_config,
-			array(
-				'getPaymentMethodsUrl'             => \get_rest_url( null, 'sequra/v1/payment/methods/{storeId}/{merchantId}' ),
-				'getAllAvailablePaymentMethodsUrl' => \get_rest_url( null, 'sequra/v1/payment/methods/{storeId}' ),
-				'getSellingCountriesUrl'           => \get_rest_url( null, 'sequra/v1/onboarding/countries/selling/{storeId}' ),
-				'getCountrySettingsUrl'            => \get_rest_url( null, 'sequra/v1/onboarding/countries/{storeId}' ),
-				'validateConnectionDataUrl'        => \get_rest_url( null, 'sequra/v1/onboarding/data/validate/{storeId}' ),
-			)
-		);
-		$onboarding_page_config = array_merge(
-			$payment_page_config, 
-			array(
-				'saveCountrySettingsUrl' => \get_rest_url( null, 'sequra/v1/onboarding/countries/{storeId}' ),
-				'getWidgetSettingsUrl'   => \get_rest_url( null, 'sequra/v1/onboarding/widgets/{storeId}' ),
-				'saveWidgetSettingsUrl'  => \get_rest_url( null, 'sequra/v1/onboarding/widgets/{storeId}' ),
-				'disconnectUrl'          => \get_rest_url( null, 'sequra/v1/onboarding/data/disconnect/{storeId}' ),
-				'connectUrl'             => \get_rest_url( null, 'sequra/v1/onboarding/data/connect/{storeId}' ),
-			)
-		);
-		$page_config            = array(
-			'onboarding' => $onboarding_page_config,
-			'settings'   => array_merge(
-				$onboarding_page_config,
-				array(
-					'getShopCategoriesUrl'              => \get_rest_url( null, 'sequra/v1/settings/shop-categories/{storeId}' ),
-					'getGeneralSettingsUrl'             => \get_rest_url( null, 'sequra/v1/settings/general/{storeId}' ),
-					'saveGeneralSettingsUrl'            => \get_rest_url( null, 'sequra/v1/settings/general/{storeId}' ),
-					'getShopOrderStatusesUrl'           => \get_rest_url( null, 'sequra/v1/settings/order-status/list/{storeId}' ),
-					'getOrderStatusMappingSettingsUrl'  => \get_rest_url( null, 'sequra/v1/settings/order-status/{storeId}' ),
-					'saveOrderStatusMappingSettingsUrl' => \get_rest_url( null, 'sequra/v1/settings/order-status/{storeId}' ),
-				)
-			),
-			'payment'    => $payment_page_config,
-			'advanced'   => array_merge(
-				$connection_config,
-				array(
-					'getLogsUrl'          => \get_rest_url( null, 'sequra/v1/log/{storeId}' ),
-					'removeLogsUrl'       => \get_rest_url( null, 'sequra/v1/log/{storeId}' ),
-					'getLogsSettingsUrl'  => \get_rest_url( null, 'sequra/v1/log/settings/{storeId}' ),
-					'saveLogsSettingsUrl' => \get_rest_url( null, 'sequra/v1/log/settings/{storeId}' ),
-				)
-			),
-		);
-
-		$state_controller = array(
-			'storesUrl'         => \get_rest_url( null, 'sequra/v1/settings/stores/{storeId}' ),
-			'currentStoreUrl'   => \get_rest_url( null, 'sequra/v1/settings/current-store' ),
-			'stateUrl'          => \get_rest_url( null, 'sequra/v1/settings/state/{storeId}' ),
-			'versionUrl'        => \get_rest_url( null, 'sequra/v1/settings/version/{storeId}' ),
-			'shopNameUrl'       => \get_rest_url( null, 'sequra/v1/settings/shop-name/{storeId}' ),
-			'pageConfiguration' => $page_config,
-		);
-
-		$sequra_fe = array(
-			'flags'             => array(
-				'isShowCheckoutAsHostedPageFieldVisible' => false, // Not used in this implementation.
-				'configurableSelectorsForMiniWidgets'    => true,
-				'isServiceSellingAllowed'                => true,
-				'isAltPriceSelectorVisible'              => true,
-			),
+		return array(
 			'translations'      => array(
 				'default' => $this->load_translation(),
 				'current' => $this->load_translation( $this->i18n->get_lang() ),
 			),
-			'pages'             => array(
-				'onboarding' => array( 'deployments', 'connect', 'countries', 'widgets' ),
-				'settings'   => array( 'general', 'connection', 'order_status', 'widget' ),
-				'payment'    => array( 'methods' ),
-				'advanced'   => array( 'debug' ),
+			'language'          => $this->i18n->get_lang(),
+			'pluginVersion'     => $this->plugin_version_service->get_plugin_version(),
+			'_state_controller' => array(
+				'currentStoreUrl'   => \get_rest_url( null, 'sequra/v1/settings/current-store' ),
+				'pageConfiguration' => array(
+					'onboarding' => array(
+						'getConnectionDataUrl' => \get_rest_url( null, 'sequra/v1/onboarding/data/{storeId}' ),
+						'getDeploymentsUrl'    => \get_rest_url( null, 'sequra/v1/onboarding/deployments/{storeId}' ),
+						'connectUrl'           => \get_rest_url( null, 'sequra/v1/onboarding/data/connect/{storeId}' ),
+					),
+					'settings'   => array(
+						'disconnectUrl' => \get_rest_url( null, 'sequra/v1/onboarding/data/disconnect/{storeId}' ),
+						'reRegisterUrl' => \get_rest_url( null, 'sequra/v1/onboarding/data/re-register-webhooks/{storeId}' ),
+					),
+				),
 			),
-			'generalSettings'   => array(
-				'useHostedPage'               => false,
-				'useReplacementPaymentMethod' => false,
-				'useAllowedIPAddresses'       => true,
-				'useOrderReporting'           => false,
-			),
-			'isPromotional'     => false,
-			'_state_controller' => $state_controller,
 			'customHeader'      => array( 'X-WP-Nonce' => \wp_create_nonce( 'wp_rest' ) ),
-			'regex'             => $this->regex->toArray(),
 		);
-
-		return $sequra_fe;
 	}
 
 	/**

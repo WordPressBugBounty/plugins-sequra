@@ -67,17 +67,17 @@ interface Interface_Logger_Service {
 	public function log_throwable( Throwable $throwable, $func = null, $class_name = null, $context = array() ): void;
 
 	/**
-	 * Get the content of the log file.
+	 * Get the log entries of a store.
 	 *
 	 * @param string $store_id The store ID.
 	 * @throws \Exception If something goes wrong. The exception message will contain the error message.
 	 *
-	 * @return string[] Each element is a line of the log file.
+	 * @return string[] Each element is a log entry.
 	 */
 	public function get_content( $store_id ): array;
 
 	/**
-	 * Clear the log file.
+	 * Clear the log entries of a store.
 	 *
 	 * @param string $store_id The store ID.
 	 * @throws \Exception If something goes wrong. The exception message will contain the error message.

@@ -11,7 +11,6 @@ namespace SeQura\WC\Controllers\Rest;
 use SeQura\Core\BusinessLogic\ConfigurationWebhookAPI\ConfigurationWebhookAPI;
 use SeQura\Core\BusinessLogic\ConfigurationWebhookAPI\Responses\TopicMissingErrorResponse;
 use SeQura\WC\Services\Log\Interface_Logger_Service;
-use SeQura\Core\Infrastructure\Utility\RegexProvider;
 use SeQura\WC\Core\Implementation\BusinessLogic\Domain\Integration\StoreIntegration\Interface_Store_Integration_Service;
 use SeQura\Core\BusinessLogic\Domain\Multistore\StoreContext;
 use WP_Error;
@@ -44,18 +43,16 @@ class Store_Integration_REST_Controller extends REST_Controller {
 	 *
 	 * @param string            $rest_namespace The namespace.
 	 * @param Interface_Logger_Service $logger         The logger service.
-	 * @param RegexProvider $regex The regex provider.
 	 * @param Interface_Store_Integration_Service $store_integration_service The store integration service.
 	 * @param StoreContext $store_context The store context.
 	 */
 	public function __construct( 
 		$rest_namespace, 
 		Interface_Logger_Service $logger,
-		RegexProvider $regex,
 		Interface_Store_Integration_Service $store_integration_service,
 		StoreContext $store_context
 	) {
-		parent::__construct( $logger, $regex );
+		parent::__construct( $logger );
 		$this->store_integration_service = $store_integration_service;
 		$this->namespace                 = $rest_namespace;
 		$this->rest_base                 = $this->store_integration_service->get_rest_base();

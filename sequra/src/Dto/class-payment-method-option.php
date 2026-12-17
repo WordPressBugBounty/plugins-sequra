@@ -20,6 +20,13 @@ class Payment_Method_Option extends Payment_Method_Data {
 	public $long_title;
 
 	/**
+	 * Title of the payment method category
+	 * 
+	 * @var string
+	 */
+	public $category_title;
+
+	/**
 	 * SeQura product claim
 	 * 
 	 * @var string

@@ -27,43 +27,43 @@ class Logger_Service implements Interface_Logger_Service {
 	private $configuration;
 
 	/**
-	 * The log file.
+	 * The log storage.
 	 *
-	 * @var Interface_Log_File
+	 * @var Interface_Log_Storage
 	 */
-	private $log_file;
+	private $log_storage;
 
 	/**
 	 * Constructor.
 	 * 
 	 * @param LoggerConfiguration $configuration The logger configuration.
-	 * @param Interface_Log_File $log_file The log file.
+	 * @param Interface_Log_Storage $log_storage The log storage.
 	 */
-	public function __construct( LoggerConfiguration $configuration, Interface_Log_File $log_file ) {
+	public function __construct( LoggerConfiguration $configuration, Interface_Log_Storage $log_storage ) {
 		$this->configuration = $configuration;
-		$this->log_file      = $log_file;
+		$this->log_storage   = $log_storage;
 	}
 
 	/**
-	 * Get the content of the log file.
+	 * Get the log entries of a store.
 	 *
 	 * @param string $store_id The store ID.
 	 * @throws \Exception If something goes wrong. The exception message will contain the error message.
 	 *
-	 * @return string[] Each element is a line of the log file.
+	 * @return string[] Each element is a log entry.
 	 */
 	public function get_content( $store_id ): array {
-		return $this->log_file->get_content( $store_id );
+		return $this->log_storage->get_content( $store_id );
 	}
 
 	/**
-	 * Clear the log file.
+	 * Clear the log entries of a store.
 	 *
 	 * @param string $store_id The store ID.
 	 * @throws \Exception If something goes wrong. The exception message will contain the error message.
 	 */
 	public function clear( $store_id ): void {
-		$this->log_file->clear( $store_id );
+		$this->log_storage->clear( $store_id );
 	}
 
 	/**

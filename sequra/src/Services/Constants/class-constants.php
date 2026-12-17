@@ -28,13 +28,6 @@ class Constants implements Interface_Constants {
 	private $plugin_file_path;
 
 	/**
-	 * Plugin log file path.
-	 *
-	 * @var string
-	 */
-	private $plugin_log_file_path;
-
-	/**
 	 * Plugin basename.
 	 *
 	 * @var string
@@ -102,7 +95,6 @@ class Constants implements Interface_Constants {
 	 * 
 	 * @param string $plugin_dir_path The plugin directory path.
 	 * @param string $plugin_file_path The plugin file path.
-	 * @param string $plugin_log_file_path The plugin log file path.
 	 * @param string $plugin_basename The plugin basename.
 	 * @param string $plugin_dir_url The plugin directory URL.
 	 * @param string $plugin_rest_namespace The plugin rest namespace.
@@ -116,7 +108,6 @@ class Constants implements Interface_Constants {
 	public function __construct(
 		$plugin_dir_path,
 		$plugin_file_path,
-		$plugin_log_file_path,
 		$plugin_basename,
 		$plugin_dir_url,
 		$plugin_rest_namespace,
@@ -129,7 +120,6 @@ class Constants implements Interface_Constants {
 	) {
 		$this->plugin_dir_path       = (string) $plugin_dir_path;
 		$this->plugin_file_path      = (string) $plugin_file_path;
-		$this->plugin_log_file_path  = (string) $plugin_log_file_path;
 		$this->plugin_basename       = (string) $plugin_basename;
 		$this->plugin_dir_url        = (string) $plugin_dir_url;
 		$this->plugin_rest_namespace = (string) $plugin_rest_namespace;
@@ -159,12 +149,6 @@ class Constants implements Interface_Constants {
 	 */
 	public function get_plugin_file_path(): string {
 		return $this->plugin_file_path;
-	}
-	/**
-	 * Get the plugin log file path.
-	 */
-	public function get_plugin_log_file_path(): string {
-		return $this->plugin_log_file_path;
 	}
 	/**
 	 * Get the plugin basename.

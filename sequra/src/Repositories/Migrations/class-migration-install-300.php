@@ -16,8 +16,15 @@ use SeQura\Core\BusinessLogic\AdminAPI\CountryConfiguration\Requests\CountryConf
 use SeQura\Core\BusinessLogic\AdminAPI\GeneralSettings\Requests\GeneralSettingsRequest;
 use SeQura\Core\BusinessLogic\AdminAPI\PromotionalWidgets\Requests\WidgetSettingsRequest;
 use SeQura\Core\BusinessLogic\Domain\Multistore\StoreContext;
+use SeQura\Core\BusinessLogic\Domain\PromotionalWidgets\Exceptions\DuplicatedWidgetProductException;
+use SeQura\Core\BusinessLogic\Domain\PromotionalWidgets\Exceptions\EmptyWidgetSelectorParameterException;
+use SeQura\Core\BusinessLogic\Domain\PromotionalWidgets\Exceptions\InvalidWidgetStylesException;
+use SeQura\Core\BusinessLogic\Domain\PromotionalWidgets\Services\WidgetSettingsService;
+use SeQura\Core\Infrastructure\Logger\LogContextData;
+use SeQura\Core\Infrastructure\ServiceRegister;
 use SeQura\WC\Repositories\Interface_Cache_Repository;
 use SeQura\WC\Repositories\Repository;
+use SeQura\WC\Services\Log\Interface_Logger_Service;
 use Throwable;
 
 /**
@@ -188,8 +195,7 @@ class Migration_Install_300 extends Migration {
 						strval( $settings['password'] ),
 						'sequra'
 					),
-				),
-				true
+				)
 			)
 		);
 
@@ -229,7 +235,7 @@ class Migration_Install_300 extends Migration {
 	 * @throws Throwable|Exception
 	 */
 	private function migrate_country_configuration( array $settings ): void {
-		if ( $this->entity_exists( 'CountryConfiguration' ) || ! isset( $settings['merchantref'] ) ) {
+		if ( ! isset( $settings['merchantref'] ) ) {
 			return;
 		}
 
@@ -333,30 +339,65 @@ class Migration_Install_300 extends Migration {
 			}
 		}
 
-		$response = AdminAPI::get()
-		->widgetConfiguration( $this->store_context->getStoreId() )
-		->setWidgetSettings(
-			new WidgetSettingsRequest(
-				$enabled,
-				false,
-				false,
-				$this->get_widget_style(),
-				$settings['price_css_sel'] ?? '',
-				$sel_for_default_location,
-				'',
-				'',
-				'',
-				'',
-				'',
-				'',
-				$default_sel_for_alt_price,
-				$default_sel_for_alt_price_trigger,
-				$custom_locations
-			)
+		$widget_configuration = $this->get_widget_style();
+		$price_selector       = strval( $settings['price_css_sel'] ?? '' );
+		$request              = new WidgetSettingsRequest(
+			$enabled,
+			false,
+			false,
+			$widget_configuration,
+			$price_selector,
+			$sel_for_default_location,
+			'',
+			'',
+			'',
+			'',
+			'',
+			'',
+			$default_sel_for_alt_price,
+			$default_sel_for_alt_price_trigger,
+			$custom_locations
 		);
 
-		if ( ! $response->isSuccessful() ) {
-			throw new Exception( 'Error migrating widget settings' );
+		try {
+			/**
+			 * Widget settings service.
+			 *
+			 * @var WidgetSettingsService $service
+			 */
+			$service = ServiceRegister::getService( WidgetSettingsService::class );
+			StoreContext::doWithStore(
+				$this->store_context->getStoreId(),
+				array( $service, 'setWidgetSettings' ),
+				array( $request->transformToDomainModel() )
+			);
+		} catch ( DuplicatedWidgetProductException | EmptyWidgetSelectorParameterException | InvalidWidgetStylesException $e ) {
+			/**
+			 * Logger service.
+			 *
+			 * @var Interface_Logger_Service $logger
+			 */
+			$logger = ServiceRegister::getService( Interface_Logger_Service::class );
+			$logger->log_warning(
+				'The migrated widget settings were rejected and not stored',
+				__FUNCTION__,
+				__CLASS__,
+				array(
+					new LogContextData( 'message', $e->getMessage() ),
+					new LogContextData(
+						'widgetSettings',
+						array(
+							'displayOnProductPage'    => $enabled,
+							'priceSelector'           => $price_selector,
+							'locationSelector'        => $sel_for_default_location,
+							'altPriceSelector'        => $default_sel_for_alt_price,
+							'altPriceTriggerSelector' => $default_sel_for_alt_price_trigger,
+							'widgetConfiguration'     => $widget_configuration,
+							'customLocations'         => $custom_locations,
+						)
+					),
+				)
+			);
 		}
 	}
 }

@@ -147,6 +147,7 @@ class Merchant_Data_Provider implements MerchantDataProviderInterface {
 		return \add_query_arg(
 			array(
 				'order'      => (string) $order->get_id(),
+				'key'        => rawurlencode( $order->get_order_key() ),
 				'sq_product' => 'SQ_PRODUCT_CODE',
 				'wc-api'     => $this->constants->get_return_webhook(),
 			),

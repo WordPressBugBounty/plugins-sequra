@@ -27,10 +27,6 @@ interface Interface_Constants {
 	 */
 	public function get_plugin_file_path(): string;
 	/**
-	 * Get the plugin log file path.
-	 */
-	public function get_plugin_log_file_path(): string;
-	/**
 	 * Get the plugin basename.
 	 */
 	public function get_plugin_basename(): string;

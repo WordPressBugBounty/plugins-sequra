@@ -9,9 +9,11 @@
 namespace SeQura\WC\Services\Report;
 
 use SeQura\Core\BusinessLogic\Domain\CountryConfiguration\RepositoryContracts\CountryConfigurationRepositoryInterface;
-use SeQura\Core\BusinessLogic\Domain\OrderReport\Tasks\OrderReportTask;
+use SeQura\Core\BusinessLogic\Domain\OrderReport\Models\ReportData;
+use SeQura\Core\BusinessLogic\Domain\OrderReport\Service\OrderReportService;
 use SeQura\Core\BusinessLogic\Domain\StatisticalData\RepositoryContracts\StatisticalDataRepositoryInterface;
 use SeQura\Core\BusinessLogic\Webhook\Services\ShopOrderService;
+use SeQura\Core\Infrastructure\ServiceRegister;
 use SeQura\WC\Services\Order\Interface_Order_Service;
 use Throwable;
 use WC_Order;
@@ -98,8 +100,9 @@ class Report_Service implements Interface_Report_Service {
 			return;
 		}
 
-		$task = new OrderReportTask( $merchantId, $report_order_ids, $statistics_order_ids );
-		$task->execute();
+		ServiceRegister::getService( OrderReportService::class )->sendReport(
+			new ReportData( $merchantId, $report_order_ids, $statistics_order_ids )
+		);
 
 		// Mark orders as reported.
 		foreach ( $report_order_ids as $order_id ) {

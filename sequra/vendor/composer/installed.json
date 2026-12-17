@@ -2,17 +2,17 @@
     "packages": [
         {
             "name": "sequra/integration-core",
-            "version": "v5.8.3",
-            "version_normalized": "5.8.3.0",
+            "version": "v7.1.0",
+            "version_normalized": "7.1.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sequra/integration-core.git",
-                "reference": "7342b1f55752f2d72179d31d3757cd1724a5ebb5"
+                "reference": "85e8bc397904f143954b6d402e832dab93fc119d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sequra/integration-core/zipball/7342b1f55752f2d72179d31d3757cd1724a5ebb5",
-                "reference": "7342b1f55752f2d72179d31d3757cd1724a5ebb5",
+                "url": "https://api.github.com/repos/sequra/integration-core/zipball/85e8bc397904f143954b6d402e832dab93fc119d",
+                "reference": "85e8bc397904f143954b6d402e832dab93fc119d",
                 "shasum": ""
             },
             "require": {
@@ -24,10 +24,11 @@
             "require-dev": {
                 "phpcompatibility/php-compatibility": "^9.3",
                 "phpstan/phpstan": "^1.12 || ^2.1",
-                "phpunit/phpunit": "8.5.14",
+                "phpunit/phpunit": "8.5.52",
                 "slevomat/coding-standard": "^7.0"
             },
-            "time": "2026-12-02T10:36:01+00:00",
+            "time": "2026-12-11T08:53:56+00:00",
+            "published-time": "2026-12-11T08:54:02+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -43,7 +44,7 @@
             "description": "Core SeQura integration library",
             "support": {
                 "issues": "https://github.com/sequra/integration-core/issues",
-                "source": "https://github.com/sequra/integration-core/tree/v5.8.3"
+                "source": "https://github.com/sequra/integration-core/tree/v7.1.0"
             },
             "install-path": "../sequra/integration-core"
         }

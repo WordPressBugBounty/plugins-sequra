@@ -22,6 +22,7 @@ use SeQura\Core\BusinessLogic\DataAccess\PaymentMethod\Entities\PaymentMethod;
 use SeQura\Core\BusinessLogic\Domain\Connection\Services\ConnectionService;
 use SeQura\Core\BusinessLogic\Domain\Connection\Services\CredentialsService;
 use SeQura\Core\BusinessLogic\Domain\CountryConfiguration\RepositoryContracts\CountryConfigurationRepositoryInterface;
+use SeQura\Core\BusinessLogic\Domain\CountryConfiguration\Services\CountryConfigurationService;
 use SeQura\Core\BusinessLogic\Domain\Integration\Category\CategoryServiceInterface;
 use SeQura\Core\BusinessLogic\Domain\Integration\Disconnect\DisconnectServiceInterface;
 use SeQura\Core\BusinessLogic\Domain\Integration\Order\MerchantDataProviderInterface;
@@ -67,9 +68,7 @@ use SeQura\WC\Controllers\Hooks\Process\Interface_Async_Process_Controller;
 use SeQura\WC\Controllers\Hooks\Settings\Interface_Settings_Controller;
 use SeQura\WC\Controllers\Hooks\Settings\Settings_Controller;
 use SeQura\WC\Controllers\Rest\General_Settings_REST_Controller;
-use SeQura\WC\Controllers\Rest\Log_REST_Controller;
 use SeQura\WC\Controllers\Rest\Onboarding_REST_Controller;
-use SeQura\WC\Controllers\Rest\Payment_REST_Controller;
 use SeQura\WC\Controllers\Hooks\Affiliate\Interface_Affiliate_Controller;
 use SeQura\WC\Controllers\Hooks\Affiliate\Affiliate_Controller;
 use SeQura\WC\Services\Affiliate\Interface_Affiliate_Config_Provider;
@@ -108,9 +107,9 @@ use SeQura\WC\Services\Shopper\Shopper_Service;
 use SeQura\WC\Services\Shopper\Interface_Shopper_Service;
 use SeQura\WC\Services\I18n\I18n;
 use SeQura\WC\Services\I18n\Interface_I18n;
-use SeQura\WC\Services\Log\Interface_Log_File;
+use SeQura\WC\Services\Log\Interface_Log_Storage;
 use SeQura\WC\Services\Log\Interface_Logger_Service;
-use SeQura\WC\Services\Log\Log_File;
+use SeQura\WC\Services\Log\Log_Storage;
 use SeQura\WC\Services\Log\Logger_Service;
 use SeQura\WC\Services\Migration\Interface_Migration_Manager;
 use SeQura\WC\Services\Migration\Migration_Manager;
@@ -143,6 +142,7 @@ use SeQura\WC\Repositories\Migrations\Migration_Install_400;
 use SeQura\WC\Repositories\Migrations\Migration_Install_420;
 use SeQura\WC\Repositories\Migrations\Migration_Install_430;
 use SeQura\WC\Repositories\Migrations\Migration_Install_440;
+use SeQura\WC\Repositories\Migrations\Migration_Install_500;
 use SeQura\WC\Services\Order\Current_Order_Provider;
 use SeQura\WC\Services\Order\Interface_Current_Order_Provider;
 use SeQura\WC\Services\Platform\Interface_Platform_Provider;
@@ -164,9 +164,14 @@ use SeQura\WC\Services\Order\Builder\Order_Customer_Builder;
 use SeQura\WC\Services\Order\Builder\Order_Delivery_Method_Builder;
 use SeQura\WC\Services\Service\Interface_Settings_Service;
 use SeQura\WC\Services\Service\Settings_Service;
+use SeQura\WC\Services\Settings\Interface_Plugin_Version_Service;
+use SeQura\WC\Services\Settings\Plugin_Version_Service;
 use SeQura\Core\BusinessLogic\Domain\Integration\StoreInfo\StoreInfoServiceInterface;
 use SeQura\WC\Core\Implementation\BusinessLogic\Domain\Integration\StoreInfo\Store_Info_Service;
 use SeQura\Core\BusinessLogic\DataAccess\AdvancedSettings\Entities\AdvancedSettings;
+use SeQura\Core\BusinessLogic\DataAccess\AdvancedSettings\Repositories\AdvancedSettingsRepository;
+use SeQura\Core\BusinessLogic\Domain\AdvancedSettings\RepositoryContracts\AdvancedSettingsRepositoryInterface;
+use SeQura\WC\Core\Extension\BusinessLogic\DataAccess\AdvancedSettings\Repositories\Advanced_Settings_Repository;
 use SeQura\Core\BusinessLogic\Domain\AdvancedSettings\Services\AdvancedSettingsService;
 use SeQura\Core\BusinessLogic\Domain\Affiliate\Services\AffiliateSettingsService;
 use SeQura\Core\BusinessLogic\Domain\Integration\Log\LogServiceInterface;
@@ -211,8 +216,6 @@ class Bootstrap extends BootstrapComponent {
 					Reg::getService( Interface_Payment_Controller::class ),
 					Reg::getService( General_Settings_REST_Controller::class ),
 					Reg::getService( Onboarding_REST_Controller::class ),
-					Reg::getService( Payment_REST_Controller::class ),
-					Reg::getService( Log_REST_Controller::class ),
 					Reg::getService( Store_Integration_REST_Controller::class ),
 					Reg::getService( Interface_Product_Controller::class ),
 					Reg::getService( Interface_Async_Process_Controller::class ),
@@ -270,7 +273,6 @@ class Bootstrap extends BootstrapComponent {
 					self::$cache[ Interface_Constants::class ] = new Constants(
 						$dir_path,
 						$plugin_file_path,
-						$dir_path . 'sequra.{storeId}.log',
 						\plugin_basename( $plugin_file_path ),
 						$dir_url,
 						'sequra/v1',
@@ -584,8 +586,10 @@ class Bootstrap extends BootstrapComponent {
 			static function () {
 				if ( ! isset( self::$cache[ DefaultLoggerAdapter::CLASS_NAME ] ) ) {
 					self::$cache[ DefaultLoggerAdapter::CLASS_NAME ] = new Default_Logger_Adapter(
-						Reg::getService( Interface_Log_File::class ),
-						Reg::getService( TimeProvider::CLASS_NAME )
+						Reg::getService( Interface_Log_Storage::class ),
+						Reg::getService( TimeProvider::CLASS_NAME ),
+						Reg::getService( Advanced_Settings_Repository::class ),
+						Reg::getService( StoreContext::class )
 					);
 				}
 				return self::$cache[ DefaultLoggerAdapter::CLASS_NAME ];
@@ -604,15 +608,15 @@ class Bootstrap extends BootstrapComponent {
 
 		// Plugin services.
 		Reg::registerService(
-			Interface_Log_File::class,
+			Interface_Log_Storage::class,
 			static function () {
-				if ( ! isset( self::$cache[ Interface_Log_File::class ] ) ) {
-					self::$cache[ Interface_Log_File::class ] = new Log_File(
-						self::get_constants()->get_plugin_log_file_path(),
+				if ( ! isset( self::$cache[ Interface_Log_Storage::class ] ) ) {
+					self::$cache[ Interface_Log_Storage::class ] = new Log_Storage(
+						Reg::getService( \wpdb::class ),
 						Reg::getService( StoreContext::class )
 					);
 				}
-				return self::$cache[ Interface_Log_File::class ];
+				return self::$cache[ Interface_Log_Storage::class ];
 			}
 		);
 		Reg::registerService(
@@ -703,6 +707,13 @@ class Bootstrap extends BootstrapComponent {
 								$cache_repository,
 								Reg::getService( StoreService::class )
 							),
+							new Migration_Install_500(
+								$wpdb,
+								$cache_repository,
+								self::get_constants()->get_plugin_dir_path(),
+								Reg::getService( Interface_Log_Storage::class ),
+								Reg::getService( StoreService::class )
+							),
 						)
 					);
 				}
@@ -738,7 +749,7 @@ class Bootstrap extends BootstrapComponent {
 				if ( ! isset( self::$cache[ Interface_Logger_Service::class ] ) ) {
 					self::$cache[ Interface_Logger_Service::class ] = new Logger_Service(
 						Reg::getService( LoggerConfiguration::class ),
-						Reg::getService( Interface_Log_File::class )
+						Reg::getService( Interface_Log_Storage::class )
 					);
 				}
 				return self::$cache[ Interface_Logger_Service::class ];
@@ -803,7 +814,10 @@ class Bootstrap extends BootstrapComponent {
 						Reg::getService( Interface_Product_Service::class ),
 						Reg::getService( Interface_Pricing_Service::class ),
 						Reg::getService( Interface_Logger_Service::class ),
-						Reg::getService( Interface_Shopper_Service::class )
+						Reg::getService( Interface_Shopper_Service::class ),
+						Reg::getService( CountryConfigurationService::class ),
+						Reg::getService( SeQuraOrderRepositoryInterface::class ),
+						Reg::getService( Interface_I18n::class )
 					);
 				}
 				return self::$cache[ Interface_Cart_Service::class ];
@@ -954,6 +968,18 @@ class Bootstrap extends BootstrapComponent {
 			}
 		);
 		Reg::registerService(
+			Interface_Plugin_Version_Service::class,
+			static function () {
+				if ( ! isset( self::$cache[ Interface_Plugin_Version_Service::class ] ) ) {
+					self::$cache[ Interface_Plugin_Version_Service::class ] = new Plugin_Version_Service(
+						self::get_constants()->get_plugin_data()['Version'],
+						self::get_constants()->get_plugin_basename()
+					);
+				}
+				return self::$cache[ Interface_Plugin_Version_Service::class ];
+			}
+		);
+		Reg::registerService(
 			Interface_Order_Address_Builder::class,
 			static function () {
 				if ( ! isset( self::$cache[ Interface_Order_Address_Builder::class ] ) ) {
@@ -1057,6 +1083,31 @@ class Bootstrap extends BootstrapComponent {
 
 		parent::initRepositories();
 
+		Reg::registerService(
+			Advanced_Settings_Repository::class,
+			static function () {
+				if ( ! isset( self::$cache[ Advanced_Settings_Repository::class ] ) ) {
+					self::$cache[ Advanced_Settings_Repository::class ] = new Advanced_Settings_Repository(
+						new AdvancedSettingsRepository(
+							RepositoryRegistry::getRepository( AdvancedSettings::getClassName() ),
+							Reg::getService( StoreContext::class )
+						),
+						Reg::getService( StoreContext::class ),
+						Reg::getService( TimeProvider::CLASS_NAME ),
+						Reg::getService( Interface_Log_Storage::class )
+					);
+				}
+				return self::$cache[ Advanced_Settings_Repository::class ];
+			}
+		);
+
+		Reg::registerService(
+			AdvancedSettingsRepositoryInterface::class,
+			static function () {
+				return Reg::getService( Advanced_Settings_Repository::class );
+			}
+		);
+
 		RepositoryRegistry::registerRepository( ConfigEntity::class, Entity_Repository::class );
 		RepositoryRegistry::registerRepository( QueueItem::class, Queue_Item_Repository::class );
 		RepositoryRegistry::registerRepository( Process::class, Entity_Repository::class );
@@ -1116,8 +1167,8 @@ class Bootstrap extends BootstrapComponent {
 						self::get_constants()->get_plugin_templates_path(),
 						Reg::getService( Interface_Settings_Service::class ),
 						Reg::getService( Interface_Payment_Method_Service::class ),
-						Reg::getService( RegexProvider::class ),
-						Reg::getService( Interface_Widgets_Service::class )
+						Reg::getService( Interface_Widgets_Service::class ),
+						Reg::getService( Interface_Plugin_Version_Service::class )
 					);
 				}
 				return self::$cache[ Interface_Assets_Controller::class ];
@@ -1198,24 +1249,10 @@ class Bootstrap extends BootstrapComponent {
 				if ( ! isset( self::$cache[ Onboarding_REST_Controller::class ] ) ) {
 					self::$cache[ Onboarding_REST_Controller::class ] = new Onboarding_REST_Controller(
 						self::get_constants()->get_plugin_rest_namespace(),
-						Reg::getService( Interface_Logger_Service::class ),
-						Reg::getService( RegexProvider::class )
+						Reg::getService( Interface_Logger_Service::class )
 					);
 				}
 				return self::$cache[ Onboarding_REST_Controller::class ];
-			}
-		);
-		Reg::registerService(
-			Payment_REST_Controller::class,
-			static function () {
-				if ( ! isset( self::$cache[ Payment_REST_Controller::class ] ) ) {
-					self::$cache[ Payment_REST_Controller::class ] = new Payment_REST_Controller(
-						self::get_constants()->get_plugin_rest_namespace(),
-						Reg::getService( Interface_Logger_Service::class ),
-						Reg::getService( RegexProvider::class )
-					);
-				}
-				return self::$cache[ Payment_REST_Controller::class ];
 			}
 		);
 		Reg::registerService(
@@ -1225,25 +1262,10 @@ class Bootstrap extends BootstrapComponent {
 					self::$cache[ General_Settings_REST_Controller::class ] = new General_Settings_REST_Controller(
 						self::get_constants()->get_plugin_rest_namespace(),
 						Reg::getService( Interface_Logger_Service::class ),
-						Reg::getService( RegexProvider::class ),
 						Reg::getService( StoreContext::class )
 					);
 				}
 				return self::$cache[ General_Settings_REST_Controller::class ];
-			}
-		);
-		Reg::registerService(
-			Log_REST_Controller::class,
-			static function () {
-				if ( ! isset( self::$cache[ Log_REST_Controller::class ] ) ) {
-					self::$cache[ Log_REST_Controller::class ] = new Log_REST_Controller(
-						self::get_constants()->get_plugin_rest_namespace(),
-						Reg::getService( Interface_Logger_Service::class ),
-						Reg::getService( RegexProvider::class ),
-						Reg::getService( AdvancedSettingsService::class )
-					);
-				}
-				return self::$cache[ Log_REST_Controller::class ];
 			}
 		);
 		Reg::registerService(
@@ -1253,7 +1275,6 @@ class Bootstrap extends BootstrapComponent {
 					self::$cache[ Store_Integration_REST_Controller::class ] = new Store_Integration_REST_Controller(
 						self::get_constants()->get_plugin_rest_namespace(),
 						Reg::getService( Interface_Logger_Service::class ),
-						Reg::getService( RegexProvider::class ),
 						Reg::getService( StoreIntegrationServiceInterface::class ),
 						Reg::getService( StoreContext::class )
 					);

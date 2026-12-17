@@ -16,13 +16,20 @@ use SeQura\Core\BusinessLogic\AdminAPI\CountryConfiguration\Requests\CountryConf
 use SeQura\Core\BusinessLogic\AdminAPI\GeneralSettings\Requests\GeneralSettingsRequest;
 use SeQura\Core\BusinessLogic\AdminAPI\PromotionalWidgets\Requests\WidgetSettingsRequest;
 use SeQura\Core\BusinessLogic\CheckoutAPI\CheckoutAPI;
+use SeQura\Core\BusinessLogic\CheckoutAPI\PaymentMethods\CachedPaymentMethodsController;
 use SeQura\Core\BusinessLogic\CheckoutAPI\PaymentMethods\Requests\GetCachedPaymentMethodsRequest;
 use SeQura\Core\BusinessLogic\DataAccess\GeneralSettings\Entities\GeneralSettings;
 use SeQura\Core\BusinessLogic\DataAccess\PromotionalWidgets\Entities\WidgetSettings;
 use SeQura\Core\BusinessLogic\Domain\Multistore\StoreContext;
+use SeQura\Core\BusinessLogic\Domain\PromotionalWidgets\Exceptions\DuplicatedWidgetProductException;
+use SeQura\Core\BusinessLogic\Domain\PromotionalWidgets\Exceptions\EmptyWidgetSelectorParameterException;
+use SeQura\Core\BusinessLogic\Domain\PromotionalWidgets\Exceptions\InvalidWidgetStylesException;
 use SeQura\Core\BusinessLogic\Domain\PromotionalWidgets\Services\WidgetSettingsService;
 use SeQura\Core\BusinessLogic\Utility\EncryptorInterface;
+use SeQura\Core\Infrastructure\Logger\LogContextData;
+use SeQura\Core\Infrastructure\ServiceRegister;
 use SeQura\WC\Repositories\Interface_Cache_Repository;
+use SeQura\WC\Services\Log\Interface_Logger_Service;
 use Throwable;
 
 /**
@@ -178,8 +185,7 @@ class Migration_Install_400 extends Migration {
 						$password,
 						'svea'
 					),
-				),
-				true
+				)
 			)
 		);
 
@@ -244,7 +250,6 @@ class Migration_Install_400 extends Migration {
 	 * Migrate widget settings to the new schema.
 	 * 
 	 * @throws Critical_Migration_Exception
-	 * @throws Exception
 	 */
 	private function migrate_widget_settings(): void {
 
@@ -260,40 +265,62 @@ class Migration_Install_400 extends Migration {
 			throw new Critical_Migration_Exception( \esc_html( 'Error removing old WidgetSettings with id: ' . $data['id'] ) );
 		}
 
-		$response = AdminAPI::get()
-		->widgetConfiguration( $this->store_context->getStoreId() )
-		->setWidgetSettings(
-			new WidgetSettingsRequest(
-				$data['widgetSettings']['displayOnProductPage'],
-				$data['widgetSettings']['showInstallmentsInProductListing'],
-				$data['widgetSettings']['showInstallmentsInCartPage'],
-				$data['widgetSettings']['widgetConfiguration'],
-				$data['widgetSettings']['widgetSettingsForProduct']['priceSelector'],
-				$data['widgetSettings']['widgetSettingsForProduct']['locationSelector'],
-				$data['widgetSettings']['widgetSettingsForCart']['priceSelector'],
-				$data['widgetSettings']['widgetSettingsForCart']['locationSelector'],
-				$data['widgetSettings']['widgetSettingsForCart']['widgetProduct'],
-				$data['widgetSettings']['widgetSettingsForListing']['widgetProduct'],
-				$data['widgetSettings']['widgetSettingsForListing']['priceSelector'],
-				$data['widgetSettings']['widgetSettingsForListing']['locationSelector'],
-				$data['widgetSettings']['widgetSettingsForProduct']['altPriceSelector'],
-				$data['widgetSettings']['widgetSettingsForProduct']['altPriceTriggerSelector'],
-				array_map(
-					function ( $item ) {
-						return array(
-							'selForTarget'  => $item['customLocationSelector'],
-							'product'       => $item['product'],
-							'displayWidget' => $item['displayWidget'],
-							'widgetStyles'  => $item['customWidgetStyle'],
-						);
-					},
-					$data['widgetSettings']['widgetSettingsForProduct']['customWidgetSettings']
-				)
+		$request = new WidgetSettingsRequest(
+			$data['widgetSettings']['displayOnProductPage'],
+			$data['widgetSettings']['showInstallmentsInProductListing'],
+			$data['widgetSettings']['showInstallmentsInCartPage'],
+			$data['widgetSettings']['widgetConfiguration'],
+			$data['widgetSettings']['widgetSettingsForProduct']['priceSelector'],
+			$data['widgetSettings']['widgetSettingsForProduct']['locationSelector'],
+			$data['widgetSettings']['widgetSettingsForCart']['priceSelector'],
+			$data['widgetSettings']['widgetSettingsForCart']['locationSelector'],
+			$data['widgetSettings']['widgetSettingsForCart']['widgetProduct'],
+			$data['widgetSettings']['widgetSettingsForListing']['widgetProduct'],
+			$data['widgetSettings']['widgetSettingsForListing']['priceSelector'],
+			$data['widgetSettings']['widgetSettingsForListing']['locationSelector'],
+			$data['widgetSettings']['widgetSettingsForProduct']['altPriceSelector'],
+			$data['widgetSettings']['widgetSettingsForProduct']['altPriceTriggerSelector'],
+			array_map(
+				function ( $item ) {
+					return array(
+						'selForTarget'  => $item['customLocationSelector'],
+						'product'       => $item['product'],
+						'displayWidget' => $item['displayWidget'],
+						'widgetStyles'  => $item['customWidgetStyle'],
+					);
+				},
+				$data['widgetSettings']['widgetSettingsForProduct']['customWidgetSettings']
 			)
 		);
 
-		if ( ! $response->isSuccessful() ) {
-			throw new Exception( 'Error migrating WidgetSettings' );
+		try {
+			/**
+			 * Widget settings service.
+			 *
+			 * @var WidgetSettingsService $service
+			 */
+			$service = ServiceRegister::getService( WidgetSettingsService::class );
+			StoreContext::doWithStore(
+				$this->store_context->getStoreId(),
+				array( $service, 'setWidgetSettings' ),
+				array( $request->transformToDomainModel() )
+			);
+		} catch ( DuplicatedWidgetProductException | EmptyWidgetSelectorParameterException | InvalidWidgetStylesException $e ) {
+			/**
+			 * Logger service.
+			 *
+			 * @var Interface_Logger_Service $logger
+			 */
+			$logger = ServiceRegister::getService( Interface_Logger_Service::class );
+			$logger->log_warning(
+				'The migrated widget settings were rejected and not stored',
+				__FUNCTION__,
+				__CLASS__,
+				array(
+					new LogContextData( 'message', $e->getMessage() ),
+					new LogContextData( 'widgetSettings', $data['widgetSettings'] ),
+				)
+			);
 		}
 	}
 	/**
@@ -361,11 +388,14 @@ class Migration_Install_400 extends Migration {
 			throw new Critical_Migration_Exception( \esc_html( 'Error removing PaymentMethod entities from ' . $this->entity_table ) );
 		}
 
+		/**
+		 * Cached payment methods controller
+		 *
+		 * @var CachedPaymentMethodsController $cached_payment_methods */
+		$cached_payment_methods = CheckoutAPI::get()->cachedPaymentMethods( $this->store_context->getStoreId() );
 		// Force the caching of payment methods for every merchant.
 		foreach ( $this->get_merchant_ids() as $merchant_id ) {
-			$response = CheckoutAPI::get()
-			->cachedPaymentMethods( $this->store_context->getStoreId() )
-			->getCachedPaymentMethods(
+			$response = $cached_payment_methods->getCachedPaymentMethods(
 				new GetCachedPaymentMethodsRequest( $merchant_id )
 			);
 			if ( ! $response->isSuccessful() ) {

@@ -82,8 +82,6 @@ class Plugin {
 		Interface_Payment_Controller $payment_controller,
 		REST_Controller $rest_settings_controller,
 		REST_Controller $rest_onboarding_controller,
-		REST_Controller $rest_payment_controller,
-		REST_Controller $rest_log_controller,
 		REST_Controller $rest_store_integration_controller,
 		Interface_Product_Controller $product_controller,
 		Interface_Async_Process_Controller $async_process_controller,
@@ -116,8 +114,6 @@ class Plugin {
 		// REST Controllers.
 		\add_action( 'rest_api_init', array( $rest_settings_controller, 'register_routes' ) );
 		\add_action( 'rest_api_init', array( $rest_onboarding_controller, 'register_routes' ) );
-		\add_action( 'rest_api_init', array( $rest_payment_controller, 'register_routes' ) );
-		\add_action( 'rest_api_init', array( $rest_log_controller, 'register_routes' ) );
 		\add_action( 'rest_api_init', array( $rest_store_integration_controller, 'register_routes' ) );
 
 		// Payment hooks.

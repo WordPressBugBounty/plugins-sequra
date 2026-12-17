@@ -10,6 +10,7 @@ namespace SeQura\WC\Services\Widgets;
 
 use SeQura\Core\BusinessLogic\AdminAPI\Response\Response;
 use SeQura\Core\BusinessLogic\CheckoutAPI\CheckoutAPI;
+use SeQura\Core\BusinessLogic\CheckoutAPI\PromotionalWidgets\PromotionalWidgetsCheckoutController;
 use SeQura\Core\BusinessLogic\CheckoutAPI\PromotionalWidgets\Requests\PromotionalWidgetsCheckoutRequest;
 use SeQura\Core\BusinessLogic\CheckoutAPI\PromotionalWidgets\Responses\GetWidgetsCheckoutResponse;
 use SeQura\Core\BusinessLogic\Domain\Integration\PromotionalWidgets\WidgetConfiguratorInterface;
@@ -87,12 +88,15 @@ class Widgets_Service implements Interface_Widgets_Service {
 		$country = $this->i18n->get_current_country();
 
 		/**
+		 * Promotional widgets controller
+		 *
+		 * @var PromotionalWidgetsCheckoutController $promotional_widgets */
+		$promotional_widgets = CheckoutAPI::get()->promotionalWidgets( $this->store_context->getStoreId() );
+		/**
 		 * Response
 		 * 
 		 * @var Response $response */
-		$response = CheckoutAPI::get()
-		->promotionalWidgets( $this->store_context->getStoreId() )
-		->getAvailableWidgetForCartPage(
+		$response = $promotional_widgets->getAvailableWidgetForCartPage(
 			new PromotionalWidgetsCheckoutRequest(
 				$country,
 				$country,
@@ -129,12 +133,15 @@ class Widgets_Service implements Interface_Widgets_Service {
 		$country = $this->i18n->get_current_country();
 
 		/**
+		 * Promotional widgets controller
+		 *
+		 * @var PromotionalWidgetsCheckoutController $promotional_widgets */
+		$promotional_widgets = CheckoutAPI::get()->promotionalWidgets( $this->store_context->getStoreId() );
+		/**
 		 * Response
 		 *
 		 * @var Response $response */
-		$response = CheckoutAPI::get()
-		->promotionalWidgets( $this->store_context->getStoreId() )
-		->getAvailableMiniWidgetForProductListingPage(
+		$response = $promotional_widgets->getAvailableMiniWidgetForProductListingPage(
 			new PromotionalWidgetsCheckoutRequest(
 				$country,
 				$country,
@@ -169,12 +176,15 @@ class Widgets_Service implements Interface_Widgets_Service {
 	public function get_widgets_for_product_page( string $product_id ): ?array {
 		$country = $this->i18n->get_current_country();
 		/**
+		 * Promotional widgets controller
+		 *
+		 * @var PromotionalWidgetsCheckoutController $promotional_widgets */
+		$promotional_widgets = CheckoutAPI::get()->promotionalWidgets( $this->store_context->getStoreId() );
+		/**
 		 * Response from CheckoutAPI
 		 *  
 		 * @var GetWidgetsCheckoutResponse $response */
-		$response = CheckoutAPI::get()
-		->promotionalWidgets( $this->store_context->getStoreId() )
-		->getAvailableWidgetsForProductPage(
+		$response = $promotional_widgets->getAvailableWidgetsForProductPage(
 			new PromotionalWidgetsCheckoutRequest(
 				$country,
 				$country,
@@ -200,13 +210,16 @@ class Widgets_Service implements Interface_Widgets_Service {
 	public function get_widget_config_params(): ?array {
 		$country = $this->i18n->get_current_country();
 		/**
+		 * Promotional widgets controller
+		 *
+		 * @var PromotionalWidgetsCheckoutController $promotional_widgets */
+		$promotional_widgets = CheckoutAPI::get()->promotionalWidgets( $this->store_context->getStoreId() );
+		/**
 		 * Response
 		 * 
 		 * @var Response $response
 		 */
-		$response = CheckoutAPI::get()
-		->promotionalWidgets( $this->store_context->getStoreId() )
-		->getPromotionalWidgetInitializeData(
+		$response = $promotional_widgets->getPromotionalWidgetInitializeData(
 			new PromotionalWidgetsCheckoutRequest( $country, $country )
 		);
 

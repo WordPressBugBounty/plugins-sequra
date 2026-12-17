@@ -9,7 +9,6 @@
 namespace SeQura\WC\Controllers\Rest;
 
 use SeQura\Core\BusinessLogic\AdminAPI\Response\Response;
-use SeQura\Core\Infrastructure\Utility\RegexProvider;
 use SeQura\WC\Services\Log\Interface_Logger_Service;
 use WP;
 use WP_Error;
@@ -32,21 +31,12 @@ abstract class REST_Controller extends \WP_REST_Controller {
 	protected $logger;
 
 	/**
-	 * RegEx service
-	 *
-	 * @var RegexProvider
-	 */
-	protected $regex;
-
-	/**
 	 * Constructor.
 	 *
 	 * @param Interface_Logger_Service $logger         The logger service.
-	 * @param RegexProvider $regex The regex provider.
 	 */
-	public function __construct( Interface_Logger_Service $logger, RegexProvider $regex ) {
+	public function __construct( Interface_Logger_Service $logger ) {
 		$this->logger = $logger;
-		$this->regex  = $regex;
 	}
 
 	/**
@@ -78,18 +68,6 @@ abstract class REST_Controller extends \WP_REST_Controller {
 	 */
 	protected function register_post( $endpoint, $fun, $args = array(), $permission_callback = 'can_user_manage_options' ): void {
 		$this->register( \WP_REST_Server::CREATABLE, $endpoint, $fun, $args, $permission_callback );
-	}
-
-	/**
-	 * Register DELETE endpoint.
-	 * 
-	 * @param string $endpoint The endpoint.
-	 * @param string $fun       The function.
-	 * @param mixed[]  $args The arguments. See https://developer.wordpress.org/rest-api/extending-the-rest-api/adding-custom-endpoints/
-	 * @param string $permission_callback The permission callback.
-	 */
-	protected function register_delete( $endpoint, $fun, $args = array(), $permission_callback = 'can_user_manage_options' ): void {
-		$this->register( \WP_REST_Server::DELETABLE, $endpoint, $fun, $args, $permission_callback );
 	}
 
 	/**
@@ -136,49 +114,6 @@ abstract class REST_Controller extends \WP_REST_Controller {
 	}
 
 	/**
-	 * Validate if the parameter is an integer.
-	 * 
-	 * @param mixed $param The parameter.
-	 * @param WP_REST_Request $request The request.
-	 * @param string $key The key.
-	 */
-	public function validate_is_int( $param, $request, $key ): bool {
-		return is_int( $param );
-	}
-
-	/**
-	 * Validate id the parameter is an array of IP addresses.
-	 * 
-	 * @param mixed $param The parameter.
-	 * @param WP_REST_Request $request The request.
-	 * @param string $key The key.
-	 */
-	public function validate_ip_list( $param, $request, $key ): bool {
-		$ip_regex = $this->regex->getIpRegex();
-		if ( ! is_array( $param ) ) {
-			return false;
-		}
-		foreach ( $param as $ip ) {
-			if ( preg_match( $ip_regex, $ip ) !== 1 ) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	/**
-	 * Check dates (yyyy-mm-dd) and time durations (PnYnMnDTnHnMnS). ISO 8061 regex to validate the date format.
-	 * 
-	 * @param mixed $param The parameter.
-	 * @param WP_REST_Request $request The request.
-	 * @param string $key The key.
-	 */
-	public function validate_time_duration( $param, $request, $key ): bool {
-		$regex = $this->regex->getDateOrDurationRegex();
-		return is_string( $param ) && preg_match( $regex, $param ) === 1 && 'P' !== $param && ! str_ends_with( $param, 'T' );
-	}
-
-	/**
 	 * Sanitize boolean.
 	 * 
 	 * @param mixed $param The parameter.
@@ -187,27 +122,6 @@ abstract class REST_Controller extends \WP_REST_Controller {
 		return (bool) $param;
 	}
 	
-	/**
-	 * Sanitize boolean.
-	 * 
-	 * @param mixed $param The parameter.
-	 */
-	public function sanitize_int( $param ): int {
-		return intval( $param );
-	}
-
-	/**
-	 * Sanitize an array strings.
-	 * 
-	 * @param mixed[] $param The parameter.
-	 * @return mixed[]
-	 */
-	public function sanitize_array_sanitize_text_field( $param ): array {
-		foreach ( $param as &$value ) {
-			$value = \sanitize_text_field( strval( $value ) );
-		}
-		return $param;
-	}
 
 	/**
 	 * Get base argument structure.
@@ -242,23 +156,6 @@ abstract class REST_Controller extends \WP_REST_Controller {
 	}
 
 	/**
-	 * Get argument structure for a integer parameter.
-	 * 
-	 * @param bool $required      If the argument is required.
-	 * @param mixed $default_value The default value. Null will be ignored.
-	 * @return mixed[]
-	 */
-	protected function get_arg_int( $required = true, $default_value = null ): array {
-		return array_merge(
-			$this->get_arg( $required, $default_value ),
-			array(
-				'validate_callback' => array( $this, 'validate_is_int' ),
-				'sanitize_callback' => array( $this, 'sanitize_int' ),
-			)
-		);
-	}
-
-	/**
 	 * Get argument structure for a boolean parameter.
 	 * 
 	 * @param bool $required      If the argument is required.
@@ -273,25 +170,6 @@ abstract class REST_Controller extends \WP_REST_Controller {
 			array(
 				'validate_callback' => null === $validate ? array( $this, 'validate_not_empty_string' ) : $validate,
 				'sanitize_callback' => null === $sanitize ? 'sanitize_text_field' : $sanitize,
-			)
-		);
-	}
-
-	/**
-	 * Get argument structure for an IP list.
-	 * 
-	 * @param bool $required      If the argument is required.
-	 * @param mixed $default_value The default value. Null will be ignored.
-	 * @param callable $validate The validate callback. Leave null to use the default.
-	 * @param callable $sanitize The sanitize callback. Leave null to use the default.
-	 * @return mixed[]
-	 */
-	protected function get_arg_ip_list( $required = true, $default_value = null, $validate = null, $sanitize = null ): array {
-		return array_merge(
-			$this->get_arg( $required, $default_value ),
-			array(
-				'validate_callback' => null === $validate ? array( $this, 'validate_ip_list' ) : $validate,
-				'sanitize_callback' => null === $sanitize ? array( $this, 'sanitize_array_sanitize_text_field' ) : $sanitize,
 			)
 		);
 	}

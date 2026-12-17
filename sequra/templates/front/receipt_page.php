@@ -27,6 +27,7 @@ echo wp_kses(
 			'frameborder' => array(),
 			'style'       => array(),
 			'type'        => array(),
+			'allow'       => array(),
 		),
 		'script' => array(
 			'type' => array(),

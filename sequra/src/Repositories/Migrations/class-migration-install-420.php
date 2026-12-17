@@ -64,7 +64,7 @@ class Migration_Install_420 extends Migration {
 	}
 
 	/**
-	 * Migrate Advanced settings to the new format
+	 * Migrate Advanced settings to the new format, with the debug mode off.
 	 *
 	 * @throws Throwable
 	 */
@@ -86,11 +86,7 @@ class Migration_Install_420 extends Migration {
 			return;
 		}
 
-		$is_enabled = false;
-		if ( null !== $logger_enabled_row && isset( $logger_enabled_row['data'] ) && is_string( $logger_enabled_row['data'] ) ) {
-			$data       = json_decode( $logger_enabled_row['data'], true );
-			$is_enabled = is_array( $data ) && ! empty( $data['value'] );
-
+		if ( null !== $logger_enabled_row ) {
 			$this->db->delete(
 				$this->entity_table,
 				array(
@@ -114,7 +110,7 @@ class Migration_Install_420 extends Migration {
 			);
 		}
 
-		$settings = new AdvancedSettings( $is_enabled, $level );
+		$settings = new AdvancedSettings( false, $level );
 		$this->advanced_settings_service->setAdvancedSettings( $settings );
 	}
 

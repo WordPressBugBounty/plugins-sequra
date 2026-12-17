@@ -304,6 +304,7 @@ class Sequra_Payment_Gateway extends WC_Payment_Gateway {
 			$payment_method_dto->title   = $this->get_title();
 		} else {
 			$payment_method_dto = $this->get_posted_data();
+			$this->apply_category_title( $payment_method_dto );
 		}
 
 		$cart_info_dto = null;
@@ -361,6 +362,23 @@ class Sequra_Payment_Gateway extends WC_Payment_Gateway {
 	} 
 
 	/**
+	 * Set the title to the category title of the matching payment method.
+	 */
+	private function apply_category_title( ?Payment_Method_Data $data ): void {
+		if ( null === $data ) {
+			return;
+		}
+		foreach ( $this->payment_method_service->get_payment_methods() as $option ) {
+			if ( $option->match( $data ) ) {
+				if ( ! empty( $option->category_title ) ) {
+					$data->title = $option->category_title;
+				}
+				return;
+			}
+		}
+	}
+
+	/**
 	 * Get payment method data from POST.
 	 */
 	private function get_posted_data(): ?Payment_Method_Data {
@@ -385,10 +403,12 @@ class Sequra_Payment_Gateway extends WC_Payment_Gateway {
 	 */
 	public function handle_return() {
 		//phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$order      = ! isset( $_GET['order'] ) ? null : \wc_get_order( \absint( $_GET['order'] ) );
+		$order = ! isset( $_GET['order'] ) ? null : \wc_get_order( \absint( $_GET['order'] ) );
+		//phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$order_key  = isset( $_GET['key'] ) && is_string( $_GET['key'] ) ? \wp_unslash( $_GET['key'] ) : '';
 		$return_url = \wc_get_checkout_url();
 
-		if ( $order instanceof WC_Order ) {
+		if ( $order instanceof WC_Order && '' !== $order_key && \hash_equals( $order->get_order_key(), $order_key ) ) {
 			$return_url = $order->get_checkout_payment_url();
 
 			if ( $order->needs_payment() ) {

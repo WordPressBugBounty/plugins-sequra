@@ -10,7 +10,10 @@ namespace SeQura\WC\Services\Payment;
 
 use SeQura\Core\BusinessLogic\AdminAPI\Response\Response;
 use SeQura\Core\BusinessLogic\CheckoutAPI\CheckoutAPI;
+use SeQura\Core\BusinessLogic\CheckoutAPI\Solicitation\Controller\SolicitationController;
+use SeQura\Core\BusinessLogic\CheckoutAPI\Solicitation\Requests\SolicitationRequest;
 use SeQura\Core\BusinessLogic\CheckoutAPI\Solicitation\Response\IdentificationFormResponse;
+use SeQura\Core\BusinessLogic\CheckoutAPI\Solicitation\Response\SolicitationResponse;
 use SeQura\Core\BusinessLogic\Domain\Multistore\StoreContext;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\SeQuraForm;
 use SeQura\Core\Infrastructure\Logger\LogContextData;
@@ -99,10 +102,15 @@ class Payment_Method_Service implements Interface_Payment_Method_Service {
 		}
 	
 		/**
+		 * Solicitation controller
+		 *
+		 * @var SolicitationController $solicitation */
+		$solicitation = CheckoutAPI::get()->solicitation( $this->store_context->getStoreId() );
+		/**
 		 * Response
 		 *
 		 * @var Response $response */
-		$response = CheckoutAPI::get()->solicitation( $this->store_context->getStoreId() )->solicitFor( $this->create_order_request_builder );
+		$response = $solicitation->solicitFor( new SolicitationRequest( $this->create_order_request_builder, array(), array(), true ) );
 		if ( ! $response->isSuccessful() ) {
 			$ctx   = $order ? array( new LogContextData( 'order_id', $order->get_id() ) ) : array();
 			$ctx[] = new LogContextData( 'response', $response->toArray() );
@@ -119,7 +127,13 @@ class Payment_Method_Service implements Interface_Payment_Method_Service {
 		
 		$response = $this->request_solicitation( $order );
 
-		if ( ! $response || ! $response->isSuccessful() ) {
+		if ( ! $response instanceof SolicitationResponse || ! $response->isSuccessful() ) {
+			return null;
+		}
+
+		$solicited_order = $response->getSolicitedOrder();
+		if ( null === $solicited_order ) {
+			$this->logger->log_info( 'No order was solicited, the identification form is not fetched', __FUNCTION__, __CLASS__, array( new LogContextData( 'order_id', $order->get_id() ) ) );
 			return null;
 		}
 
@@ -138,29 +152,20 @@ class Payment_Method_Service implements Interface_Payment_Method_Service {
 			array() 
 		);
 
-		$cart_info = $this->order_service->get_cart_info( $order );
-
-		if ( ! $cart_info ) {
-			$this->logger->log_error( 'Cart info is null', __FUNCTION__, __CLASS__, array( new LogContextData( 'order_id', $order->get_id() ) ) );
-			return null;
-		}
-
+		/**
+		 * Solicitation controller
+		 *
+		 * @var SolicitationController $solicitation */
+		$solicitation = CheckoutAPI::get()->solicitation( $this->store_context->getStoreId() );
 		/**
 		 * Response
 		 *
 		 * @var IdentificationFormResponse $response */
-		$response = CheckoutAPI::get()
-		->solicitation( $this->store_context->getStoreId() )
-		->getIdentificationForm( 
-			$cart_info->ref, 
+		$response = $solicitation->getIdentificationFormByOrderReference(
+			$solicited_order->getReference(),
 			isset( $opts['product'] ) && '' !== $opts['product'] ? $opts['product'] : null,
 			isset( $opts['campaign'] ) && '' !== $opts['campaign'] ? $opts['campaign'] : null
 		);
-
-		if ( ! $response ) {
-			$this->logger->log_error( 'Identification form response is null', __FUNCTION__, __CLASS__, array( new LogContextData( 'order_id', $order->get_id() ) ) );
-			return null;
-		}
 
 		if ( ! $response->isSuccessful() ) {
 			$this->logger->log_error(

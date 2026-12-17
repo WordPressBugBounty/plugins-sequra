@@ -3,7 +3,7 @@ Contributors: sequradev
 Tags: woocommerce, payment gateway, BNPL, installments, buy now pay later
 Requires at least: 5.9
 Tested up to: 7.2
-Stable tag: 4.5.0
+Stable tag: 5.0.0
 Requires PHP: 7.3
 License: GPL-3.0+
 License URI: https://www.gnu.org/licenses/gpl-3.0.txt
@@ -100,6 +100,20 @@ Automatic updates should work like a charm; as always though, ensure you backup 
 
 Contributors:
 == Changelog ==
+= 5.0.0	=
+* Changed: The seQura settings page now covers the connection only: account selection, credentials and connection settings, with a new design. The general settings, order status, widget, payment methods and log screens are no longer part of the plugin; those settings are managed in the seQura Portal.
+* Changed: Orders show the title of the payment method category (for example "Paga Fraccionado") instead of the title of the individual payment method. Orders paid with the delegated seQura checkout are not affected.
+* Changed: seQura is only offered at checkout when the delivery country is one of the countries configured for the store.
+* Changed: The seQura log is stored in a database table instead of a file in the plugin directory. The old log files are deleted during the update.
+* Changed: Update integration-core library to version v7.1.0.
+* Added: Debug mode switches itself off 4 hours after it is turned on. The log level and the stored log are kept.
+* Added: The settings page shows the installed plugin version and, when WordPress knows of a newer one, a link to update the plugin.
+* Added: An "Update connection" action in the connection settings that registers the store's webhooks with seQura again.
+* Removed: The REST routes used only by the removed settings screens.
+* Fixed: Updating from a version older than 4.0.0 no longer stops when a stored widget configuration is not valid. That configuration is skipped and written to the log.
+* Fixed: The seQura form on the order receipt page can use the camera again, so the identity verification inside the form can start.
+* Fixed: The regular checkout shows the identification form of the order that was just requested, even when another seQura order, such as an Express checkout order, is stored for the same cart.
+* Fixed: Returning from seQura leads to the order page only when the return link carries that order's key. Otherwise the shopper goes to the checkout, so the order id in the link can no longer be changed to reach another order's payment page.
 = 4.5.0	=
 * Added: Orders tell seQura whether they are delivered to the shopper's address. Local pickup methods are reported as not home delivery, and the new sequra_is_home_delivery filter lets merchants change the value for any shipping method.
 * Fixed: Payment notifications that fail validation no longer change the status of any order.

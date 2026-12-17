@@ -99,7 +99,7 @@ class BaseProxy
      */
     public static function resolveApiBaseUrl(ConnectionData $connectionData, Deployment $deployment): string
     {
-        return $connectionData->getEnvironment() === self::LIVE_MODE ?
+        return $connectionData->isLive() ?
             $deployment->getLiveDeploymentURL()->getApiBaseUrl() :
             (self::getSandboxApiBaseUrlOverride() ?: $deployment->getSandboxDeploymentURL()->getApiBaseUrl());
     }
@@ -195,7 +195,8 @@ class BaseProxy
             $method,
             $url,
             $request->getHeaders(),
-            $this->getEncodedBody($request)
+            $this->getEncodedBody($request),
+            $request->getTimeoutMs()
         );
 
         $this->validateResponse($response);
